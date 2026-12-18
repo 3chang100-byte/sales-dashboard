@@ -337,9 +337,14 @@ function renderTonghap(m){
     '<table><thead><tr><th>단계</th><th>영업이익</th></tr></thead><tbody>'+
     '<tr><td>양만(생산)</td><td class="neg">'+t.ym.toFixed(1)+'</td></tr>'+
     '<tr><td>조합(유통)</td><td class="pos">+'+t.jo.toFixed(1)+'</td></tr>'+
-    '<tr><td>매장(소매)</td><td class="'+(t.ma>=0?'pos':'neg')+'">'+sgn(t.ma)+'</td></tr>'+
+    '<tr><td>매장(소매)'+(t.basis?' 운영손익':'')+'</td><td class="'+(t.ma>=0?'pos':'neg')+'">'+sgn(t.ma)+'</td></tr>'+
+    (t.ot?'<tr><td>매장 일회성(리뉴얼 등)</td><td class="neg">'+sgn(t.ot)+'</td></tr>':'')+
+    (t.hq!=null?'<tr><td>본사 운영비</td><td class="neg">'+sgn(t.hq)+'</td></tr>':'')+
+    (t.un!=null?'<tr><td>매장 무관 비용(임원·보험·이자·차량)</td><td class="neg">'+sgn(t.un)+'</td></tr>':'')+
     (t.on!=null?'<tr><td>안성지점(온라인·양기지문)</td><td class="'+(t.on>=0?'pos':'neg')+'">'+sgn(t.on)+'</td></tr>':'')+
     '<tr class="tot"><td>통합(연결)</td><td class="'+(t.con>=0?'pos':'neg')+'">'+sgn(t.con)+'</td></tr></tbody></table>'+
+    (t.vat?'<div class="note">부가세(참고): 매출세액 '+t.vat.out.toFixed(1)+' − 매입세액 '+t.vat.in.toFixed(1)+' − 의제매입 '+t.vat.eui.toFixed(1)+' = 예상 납부 '+t.vat.pay.toFixed(1)+'</div>':'')+
+    (t.basis?'<div class="note">산출 기준: '+t.basis+'</div>':'')+
     '<div class="note">양만 단독 적자는 유통·소매에서 회수. 내부 이전가격은 배분일 뿐 통합손익엔 무영향(제거).</div></div>';
 }
 
