@@ -32,6 +32,7 @@ def main() -> int:
     new_js = "const ALL_DATA = " + json.dumps(all_data, ensure_ascii=False) + ";"
 
     text = INDEX.read_text(encoding="utf-8")
+    text = text if 'rel="manifest"' in text else text.replace("</head>", '<link rel="manifest" href="manifest.json"><link rel="icon" type="image/png" href="icon-192.png"><link rel="apple-touch-icon" href="apple-touch-icon.png"><meta name="theme-color" content="#7A1F2B"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="매출대시보드">\n</head>', 1)
     lines = text.split("\n")
     replaced = False
     for i, line in enumerate(lines):
