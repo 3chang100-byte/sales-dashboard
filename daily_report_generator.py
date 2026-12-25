@@ -378,6 +378,35 @@ def parse_asp2_xlsx(filepath: Path):
     }
 
 
+class _XlsxSheetAdapter:
+    """openpyxl 시트를 xlrd 시트처럼(nrows/ncols/cell_value, 0부터) 읽게 하는 어댑터."""
+    def __init__(self, filepath):
+        import openpyxl, datetime as _dt
+        wb = openpyxl.load_workbook(str(filepath), data_only=True, read_only=True)
+        ws = wb[wb.sheetnames[0]]
+        rows = []
+        for r in ws.iter_rows(values_only=True):
+            out = []
+            for v in r:
+                if v is None:
+                    v = ''
+                elif isinstance(v, _dt.time):
+                    v = v.strftime('%H:%M:%S')
+                elif isinstance(v, _dt.datetime):
+                    v = v.strftime('%Y-%m-%d %H:%M:%S')
+                elif isinstance(v, int) and not isinstance(v, bool):
+                    v = float(v)
+                out.append(v)
+            rows.append(out)
+        wb.close()
+        self._rows = rows
+        self.nrows = len(rows)
+        self.ncols = max((len(r) for r in rows), default=0)
+    def cell_value(self, r, c):
+        row = self._rows[r]
+        return row[c] if c < len(row) else ''
+
+
 def parse_okpos_xls(filepath: Path):
     """OKPOS XLS 파일 파싱 — 형식 자동 감지 (영수증별매출상세현황 or 일기간(시간대별))."""
     # HTML 정산보고서 감지
@@ -389,12 +418,20 @@ def parse_okpos_xls(filepath: Path):
             return None
     except:
         pass
-    try:
-        wb = xlrd.open_workbook(str(filepath))
-    except Exception as e:
-        print(f"  XLS 파싱 실패: {filepath.name}: {e}")
-        return None
-    ws = wb.sheet_by_index(0)
+    if filepath.suffix.lower() == '.xlsx':
+        # OKPOS XLS를 엑셀/구글시트에서 .xlsx로 다시 저장한 파일 (예: [오산점_2026-12-17.xls].xlsx)
+        try:
+            ws = _XlsxSheetAdapter(filepath)
+        except Exception as e:
+            print(f"  XLSX(OKPOS) 파싱 실패: {filepath.name}: {e}")
+            return None
+    else:
+        try:
+            wb = xlrd.open_workbook(str(filepath))
+        except Exception as e:
+            print(f"  XLS 파싱 실패: {filepath.name}: {e}")
+            return None
+        ws = wb.sheet_by_index(0)
 
     fmt = str(ws.cell_value(0, 0)) if ws.nrows > 0 else ''
 
@@ -834,6 +871,9 @@ def main():
             # 확장자별 파서 분기: .xlsx → ASP2 (복대점), .xls → OKPOS
             if f.suffix.lower() == '.xlsx':
                 info = parse_asp2_xlsx(f)
+                if info is None:
+                    # 복대점 형식이 아니면 OKPOS 영수증 형식(.xls를 .xlsx로 다시 저장한 파일)으로 재시도
+                    info = parse_okpos_xls(f)
             else:
                 info = parse_okpos_xls(f)
             if info is None:
