@@ -455,9 +455,22 @@ def parse_okpos_xls(filepath: Path):
         hourly = {}          # 시간(int) → 매출액
         receipt_tables = {}  # 영수증번호 → 테이블명
 
-        for r in range(6, ws.nrows - 1):  # 마지막 행 = 합계
+        # 「합계」 행 위치 — .xlsx로 다시 저장된 파일은 합계 뒤에 빈 행이 붙어 있어 '마지막 행'으로 보면 안 됨(매출 2배 원인)
+        end = ws.nrows - 1
+        for r in range(6, ws.nrows):
+            if str(ws.cell_value(r, 0)).replace(' ', '') == '합계':
+                end = r
+                break
+        def _num(v):
+            try: return int(float(v)) if v not in ('', None) else 0
+            except (TypeError, ValueError): return 0
+        # 실매출액 칸이 통째로 빈 파일(조합 12/19): 총액 - 할인액으로 대신함
+        use_gross = (end < ws.nrows and str(ws.cell_value(end, 0)).replace(' ', '') == '합계'
+                     and _num(ws.cell_value(end, 15)) == 0 and _num(ws.cell_value(end, 10)) > 0)
+
+        for r in range(6, end):
             row = [ws.cell_value(r, c) for c in range(ws.ncols)]
-            if not row[0]: continue
+            if not row[1] or not row[8]: continue  # 영수증번호·상품명이 있는 행만 (포스번호 칸은 비어 있을 수 있음)
             receipt  = str(row[1])
             table    = str(row[3]).strip()   # 테이블명 (회전율용)
             time_str = str(row[5])   # 결제시각 HH:MM:SS
@@ -466,6 +479,8 @@ def parse_okpos_xls(filepath: Path):
             except: qty = 0
             try: sales = int(float(row[15])) if row[15] else 0
             except: sales = 0
+            if use_gross:
+                sales = _num(row[10]) - _num(row[13])
 
             n_receipts.add(receipt)
             if receipt not in receipt_tables:
